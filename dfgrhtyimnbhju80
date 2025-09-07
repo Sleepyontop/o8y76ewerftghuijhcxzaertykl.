@@ -1,0 +1,126 @@
+-- Create GUI and Button to Toggle Teleportation
+
+local player = game.Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local userInputService = game:GetService("UserInputService")
+local workspace = game:GetService("Workspace")
+
+-- GUI Setup
+local screenGui = Instance.new("ScreenGui")
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 200, 0, 100)
+frame.Position = UDim2.new(0.5, -100, 0.5, -50)
+frame.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+frame.Parent = screenGui
+
+local toggleButton = Instance.new("TextButton")
+toggleButton.Size = UDim2.new(0, 180, 0, 50)
+toggleButton.Position = UDim2.new(0, 10, 0, 25)
+toggleButton.Text = "Disable Teleport"
+toggleButton.BackgroundColor3 = Color3.fromRGB(100, 200, 100)
+toggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleButton.Parent = frame
+
+-- State for teleportation (enabled or disabled)
+local teleportEnabled = true
+local teleportLoopRunning = false
+
+-- Function to teleport the player to the CoinCollision part of a specific coin
+local function teleportToCoin(coin)
+    local coinCollision = coin:FindFirstChild("CoinCollision")
+    if coinCollision then
+        -- Teleport player to the CoinCollision part
+        character:SetPrimaryPartCFrame(coinCollision.CFrame)
+    else
+        print("CoinCollision part not found in " .. coin.Name)
+    end
+end
+
+-- Function to get all valid coins in the workspace
+local function getValidCoins()
+    local coinsFolder = workspace:FindFirstChild("CurrentPointCoins")
+    if not coinsFolder then
+        print("CurrentPointCoins folder not found.")
+        return {}
+    end
+
+    -- Filter only valid coins (those with the CoinCollision part)
+    local validCoins = {}
+    for _, coin in ipairs(coinsFolder:GetChildren()) do
+        if coin:FindFirstChild("CoinCollision") then
+            table.insert(validCoins, coin)
+        end
+    end
+    return validCoins
+end
+
+-- Function to loop through all coins and teleport to them
+local function loopThroughCoins()
+    while teleportEnabled do
+        -- Get all valid coins in the workspace
+        local validCoins = getValidCoins()
+        if #validCoins > 0 then
+            -- Loop through each coin and teleport to the CoinCollision part
+            for _, coin in ipairs(validCoins) do
+                teleportToCoin(coin)
+                wait(1)  -- Wait 1 second before teleporting to the next coin (adjustable)
+            end
+        else
+            print("No valid coins found.")
+        end
+        wait(1)  -- Wait before looping again
+    end
+end
+
+-- Function to stop the teleportation loop (manual disable)
+local function stopTeleportation()
+    teleportEnabled = false
+    toggleButton.Text = "Enable Teleport"  -- Update button text
+    print("Teleportation Stopped")
+end
+
+-- Function to restart the teleportation loop after the player respawns
+local function restartLoopOnRespawn()
+    player.CharacterAdded:Connect(function(newCharacter)
+        character = newCharacter
+        print("Player respawned. Restarting teleportation.")
+        
+        -- Ensure teleportation is enabled after respawn
+        if teleportEnabled then
+            teleportLoopRunning = false
+            wait(1)  -- Wait a moment for the character to fully load
+            loopThroughCoins()  -- Start the teleportation loop again
+        end
+    end)
+end
+
+-- Toggle Button Functionality
+toggleButton.MouseButton1Click:Connect(function()
+    if teleportEnabled then
+        stopTeleportation()  -- Stop teleportation if already enabled
+    else
+        teleportEnabled = true
+        toggleButton.Text = "Disable Teleport"
+        -- Start teleportation loop
+        if not teleportLoopRunning then
+            teleportLoopRunning = true
+            loopThroughCoins()
+        end
+    end
+end)
+
+-- Monitor for player death and restart teleportation loop after respawn
+restartLoopOnRespawn()
+
+-- Keep teleportation loop running even if respawned
+while true do
+    if teleportEnabled then
+        if not teleportLoopRunning then
+            teleportLoopRunning = true
+            loopThroughCoins()  -- Ensure the loop keeps running
+        end
+    end
+    wait(1)  -- Check every second
+end
